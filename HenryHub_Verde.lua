@@ -38,7 +38,7 @@ local KEY_INFO = {
 	["HENRY2027"] = {tipo = "perma"},
 	["VICTORARROGANTE"] = {tipo = "perma"},
 	["HENRYONTOP"] = {tipo = "perma"},
-	["LC"] = {tipo = "perma"},
+	["ARROGANTE"] = {tipo = "perma"},
 }
 
 local STATE_FILE = "henryhub_key_state.json"
@@ -117,12 +117,47 @@ status.Font = Enum.Font.Gotham
 status.TextSize = 11
 status.Parent = frame
 
+-- visual do menu de key
+do
+	local rgb = Color3.fromRGB
+	frame.Size = UDim2.fromOffset(340, 236)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.BackgroundColor3 = rgb(9, 28, 15)
+	frame.Active = true
+	local borda = Instance.new("UIStroke", frame)
+	borda.Color, borda.Thickness = rgb(20, 160, 75), 1.5
+	title.Text = "HENRY HUB"
+	title.Font, title.TextSize = Enum.Font.GothamBlack, 22
+	title.Position = UDim2.fromOffset(10, 14)
+	local sub = status:Clone()
+	sub.Text = "A C E S S O   P O R   K E Y"
+	sub.Size = UDim2.new(1, -20, 0, 16)
+	sub.Position = UDim2.fromOffset(10, 48)
+	sub.TextColor3 = rgb(110, 230, 150)
+	sub.Parent = frame
+	input.Position = UDim2.fromOffset(20, 78)
+	input.Size = UDim2.new(1, -40, 0, 42)
+	input.BackgroundColor3 = rgb(16, 48, 27)
+	button.Position = UDim2.fromOffset(20, 132)
+	button.Size = UDim2.new(1, -40, 0, 42)
+	button.BackgroundColor3 = rgb(20, 160, 75)
+	status.Position = UDim2.fromOffset(12, 184)
+end
+
 local liberado = false
 local function validar()
 	local key = string.upper((input.Text or ""):gsub("%s+", ""))
 	local info = KEY_INFO[key]
 	if not info then
 		status.Text = "Key inválida."
+		status.TextColor3 = Color3.fromRGB(255, 100, 100)
+		return
+	end
+
+	-- key só de um nick: use {tipo = "perma", nick = "NomeDeUsuario"}
+	if info.nick and string.lower(info.nick) ~= string.lower(player.Name) then
+		status.Text = "Essa key é de outro nick."
 		status.TextColor3 = Color3.fromRGB(255, 100, 100)
 		return
 	end
@@ -141,6 +176,8 @@ local function validar()
 		end
 	end
 
+	state.ativa = key
+	salvarEstado()
 	liberado = true
 	gui:Destroy()
 end
@@ -149,6 +186,12 @@ button.MouseButton1Click:Connect(validar)
 input.FocusLost:Connect(function(enterPressed)
 	if enterPressed then validar() end
 end)
+
+-- entra sozinho com a key salva
+if not liberado and type(state.ativa) == "string" and KEY_INFO[state.ativa] then
+	input.Text = state.ativa
+	validar()
+end
 
 repeat task.wait() until liberado
 -- ===== FIM DO MENU DE KEY =====
@@ -234,6 +277,12 @@ local function botao(pai, t, x, y, cor)
 	b.TextXAlignment = Enum.TextXAlignment.Center
 	b.Font = Enum.Font.GothamBold
 	arredondar(b, 9)
+	criar("UIStroke", b, {ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.fromRGB(70, 190, 115),
+		Transparency = 0.6})
+	local toque = criar("UIScale", b, {})
+	b.MouseButton1Down:Connect(function() toque.Scale = 0.96 end)
+	b.MouseButton1Up:Connect(function() toque.Scale = 1 end)
+	b.MouseLeave:Connect(function() toque.Scale = 1 end)
 	return b
 end
 
@@ -1309,7 +1358,7 @@ do
 		task.spawn(function()
 			while id == brancoId do
 				for _, pl in Players:GetPlayers() do
-					if pl.Character and (not ULTRA_SO_EU or pl == jogador) then
+					if pl.Character and (pl == jogador or (not ULTRA_SO_EU and not jogador:GetAttribute("HubESP"))) then
 						pcall(branquear, pl.Character)
 					end
 				end
@@ -1318,11 +1367,65 @@ do
 		end)
 	end
 
+	local leves = setmetatable({}, {__mode = "k"})
+	local function mudarU(obj, prop, valor)
+		pcall(function()
+			local atual = obj[prop]
+			if atual == valor then return end
+			leves[obj] = leves[obj] or {}
+			if leves[obj][prop] == nil then leves[obj][prop] = atual end
+			obj[prop] = valor
+		end)
+	end
+	local function aliviar(v)
+		if v:GetAttribute("HubSkin") or v:FindFirstAncestorWhichIsA("ViewportFrame") then return end
+		if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") or v:IsA("Smoke")
+			or v:IsA("Fire") or v:IsA("Sparkles") or v:IsA("PostEffect") then
+			mudarU(v, "Enabled", false)
+		elseif v:IsA("Decal") then
+			mudarU(v, "Transparency", 1)
+		elseif v:IsA("BasePart") then
+			mudarU(v, "CastShadow", false)
+			if not v:IsA("Terrain") then
+				mudarU(v, "Material", Enum.Material.SmoothPlastic)
+				mudarU(v, "Reflectance", 0)
+			end
+		end
+	end
+	local function ultraLeve(ligar, id)
+		if not ligar then
+			for obj, props in leves do
+				for prop, valor in props do pcall(function() obj[prop] = valor end) end
+			end
+			table.clear(leves)
+			return
+		end
+		local terreno = workspace:FindFirstChildOfClass("Terrain")
+		if terreno then
+			mudarU(terreno, "WaterWaveSize", 0)
+			mudarU(terreno, "WaterWaveSpeed", 0)
+			mudarU(terreno, "WaterReflectance", 0)
+		end
+		mudarU(Lighting, "GlobalShadows", false)
+		for _, v in Lighting:GetDescendants() do aliviar(v) end
+		task.spawn(function()
+			for n, v in workspace:GetDescendants() do
+				if id ~= ultraId then return end
+				aliviar(v)
+				if n % 500 == 0 then task.wait() end
+			end
+		end)
+	end
+	ligarSinal(workspace.DescendantAdded, function(v)
+		if ultraOn then task.defer(aliviar, v) end
+	end)
+
 	function ultraExtra(ligar)
 		ultraOn = ligar
 		ultraId += 1
 		local id = ultraId
 		ultraBranco(ligar)
+		ultraLeve(ligar, id)
 		if ligar then
 			for _, v in Lighting:GetChildren() do
 				if v:IsA("Sky") then
@@ -2742,6 +2845,174 @@ local restaurarSons
 	yAba["Extras"] += 86
 end)()
 
+-- ===== ESP (só pinta os personagens; não atravessa parede) =====
+local restaurarCores
+;(function()
+	local ligado, salvos = false, {}
+	local b = botao(paginas["Extras"], "ESP (colorir pessoas): OFF", 14, yAba["Extras"] + 6, CINZA)
+	local function devolver()
+		for p, cor in salvos do
+			pcall(function() p.Color = cor end)
+		end
+		table.clear(salvos)
+	end
+	function restaurarCores()
+		ligado = false
+		jogador:SetAttribute("HubESP", nil)
+		devolver()
+		b.Text = "ESP (colorir pessoas): OFF"
+	end
+	b.Activated:Connect(function()
+		if ligado then restaurarCores() return end
+		ligado = true
+		jogador:SetAttribute("HubESP", true)
+		b.Text = "ESP (colorir pessoas): ON"
+		task.spawn(function()
+			while ligado and gui.Parent do
+				for i, pl in game:GetService("Players"):GetPlayers() do
+					if pl ~= jogador and pl.Character then
+						local cor = Color3.fromHSV((i * 0.17) % 1, 0.85, 1)
+						for _, p in pl.Character:GetDescendants() do
+							if p:IsA("BasePart") then
+								if salvos[p] == nil then salvos[p] = p.Color end
+								p.Color = cor
+							end
+						end
+					end
+				end
+				task.wait(1)
+			end
+		end)
+	end)
+	yAba["Extras"] += 46
+end)()
+
+-- ===== MIRA =====
+;(function()
+	local pag = paginas["Extras"]
+	local bMira = botao(pag, "Mira no centro: OFF", 14, yAba["Extras"] + 6, CINZA)
+	local mira = criar("Frame", gui, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(60, 255, 130), BorderSizePixel = 0, Visible = false})
+	arredondar(mira, 3)
+	local function definirMira(v)
+		mira.Visible = v
+		bMira.Text = "Mira no centro: " .. (v and "ON" or "OFF")
+	end
+	if isfile and readfile and isfile("HenryHub_mira.txt") then
+		pcall(function() definirMira(readfile("HenryHub_mira.txt") == "1") end)
+	end
+	bMira.Activated:Connect(function()
+		definirMira(not mira.Visible)
+		if writefile then pcall(writefile, "HenryHub_mira.txt", mira.Visible and "1" or "0") end
+	end)
+	yAba["Extras"] += 46
+end)()
+
+-- ===== 5 FUNÇÕES EXTRAS =====
+local restaurarMais
+;(function()
+	local pag = paginas["Extras"]
+	local function novo(t)
+		local b = botao(pag, t, 14, yAba["Extras"] + 6, CINZA)
+		yAba["Extras"] += 40
+		return b
+	end
+
+	-- 1. modo foto
+	local escondidas = {}
+	local bFoto = novo("Modo foto (esconder telas)")
+	local voltar = criar("TextButton", gui, {Position = UDim2.new(1, -70, 0, 70), Size = UDim2.fromOffset(60, 30),
+		Text = "Voltar", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = VERDE, BackgroundTransparency = 0.3, BorderSizePixel = 0, Visible = false})
+	arredondar(voltar, 8)
+	local janelaAntes = true
+	local function sairFoto()
+		if not voltar.Visible then return end
+		for tela in escondidas do pcall(function() tela.Enabled = true end) end
+		table.clear(escondidas)
+		pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, true) end)
+		janela.Visible = janelaAntes
+		voltar.Visible = false
+	end
+	bFoto.Activated:Connect(function()
+		for _, tela in jogador.PlayerGui:GetChildren() do
+			if tela:IsA("ScreenGui") and tela ~= gui and tela.Name ~= "TouchGui" and tela.Enabled then
+				escondidas[tela] = true
+				tela.Enabled = false
+			end
+		end
+		pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
+		janelaAntes = janela.Visible
+		janela.Visible = false
+		voltar.Visible = true
+	end)
+	voltar.Activated:Connect(sairFoto)
+
+	-- 2. sempre de dia
+	local bDia = novo("Sempre de dia: OFF")
+	local dia, horaAntes = false, nil
+	local function desligarDia()
+		if dia then Lighting.ClockTime = horaAntes end
+		dia = false
+		bDia.Text = "Sempre de dia: OFF"
+	end
+	bDia.Activated:Connect(function()
+		if dia then desligarDia() return end
+		dia, horaAntes = true, Lighting.ClockTime
+		bDia.Text = "Sempre de dia: ON"
+	end)
+	ligarSinal(game:GetService("RunService").Heartbeat, function()
+		if dia then Lighting.ClockTime = 14 end
+	end)
+
+	-- 3. cronômetro
+	local bCrono = novo("Cronômetro: iniciar")
+	local desde
+	bCrono.Activated:Connect(function()
+		if desde then
+			bCrono.Text = string.format("Tempo: %.1f s (tocar reinicia)", os.clock() - desde)
+			desde = nil
+		else
+			desde = os.clock()
+		end
+	end)
+	ligarSinal(game:GetService("RunService").Heartbeat, function()
+		if desde then bCrono.Text = string.format("Parar: %.1f s", os.clock() - desde) end
+	end)
+
+	-- 4. entrar de novo no mesmo servidor
+	local bVoltar = novo("Reentrar no servidor")
+	local confirmar = 0
+	bVoltar.Activated:Connect(function()
+		if os.clock() - confirmar > 3 then
+			confirmar = os.clock()
+			bVoltar.Text = "Toque de novo para confirmar"
+			task.delay(3, function() bVoltar.Text = "Reentrar no servidor" end)
+			return
+		end
+		pcall(function()
+			game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, jogador)
+		end)
+	end)
+
+	-- 5. copiar o ID do servidor
+	local bCopiar = novo("Copiar ID do servidor")
+	bCopiar.Activated:Connect(function()
+		if setclipboard then
+			setclipboard(game.JobId)
+			aviso("ID do servidor copiado")
+		else
+			aviso("Seu executor não permite copiar")
+		end
+	end)
+
+	function restaurarMais()
+		sairFoto()
+		desligarDia()
+		desde = nil
+	end
+end)()
+
 -- ===== PRESETS DE QUALIDADE GRÁFICA =====
 do
 	local pag = paginas["Visual"]
@@ -2997,6 +3268,26 @@ end
 	local escala = criar("UIScale", win, {})
 
 	local esq = caixa("Frame", win, 8, 8, 260, 294, rgb(10, 88, 24))
+	do
+		local toque, inicio, origem
+		local UIS = game:GetService("UserInputService")
+		esq.Active = true
+		esq.InputBegan:Connect(function(i)
+			if i.Position.Y - esq.AbsolutePosition.Y > 30 * escala.Scale then return end -- só pelo título
+			if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+				toque, inicio, origem = i, i.Position, win.Position
+			end
+		end)
+		ligarSinal(UIS.InputChanged, function(i)
+			if toque and (i == toque or i.UserInputType == Enum.UserInputType.MouseMovement) then
+				local d = i.Position - inicio
+				win.Position = UDim2.new(origem.X.Scale, origem.X.Offset + d.X, origem.Y.Scale, origem.Y.Offset + d.Y)
+			end
+		end)
+		ligarSinal(UIS.InputEnded, function(i)
+			if i == toque or i.UserInputType == Enum.UserInputType.MouseButton1 then toque = nil end
+		end)
+	end
 	local tit = texto("TextLabel", esq, "CUSTOMIZATION", UDim2.fromOffset(12, 8), UDim2.fromOffset(180, 20))
 	tit.Font = Enum.Font.GothamBlack
 	local vp = criar("ViewportFrame", esq, {Position = UDim2.fromOffset(10, 32), Size = UDim2.fromOffset(240, 200),
@@ -3014,6 +3305,12 @@ end
 
 	local abaT = btn(win, "TACO", 278, 8, 112, 30, VERDE)
 	local abaM = btn(win, "MEDUSA", 394, 8, 112, 30, rgb(6, 40, 14))
+	local sortear = btn(esq, "SORTEAR", 190, 6, 62, 24, rgb(10, 60, 30))
+	tit.Size = UDim2.fromOffset(172, 20)
+	sortear.Activated:Connect(function()
+		indice = math.random(#ITENS[tipo])
+		mostrar()
+	end)
 	local sair = btn(win, "X", 518, 8, 32, 30, rgb(12, 90, 26))
 	local grade = criar("ScrollingFrame", win, {Position = UDim2.fromOffset(278, 46), Size = UDim2.fromOffset(274, 214),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
@@ -3028,6 +3325,43 @@ end
 		local pasta = criar("Folder", pai, {})
 		pcall(previaSkin, t, valor, pasta, handle)
 	end
+
+	local SKINS_ARQ = "HenryHub_skins.json"
+	local Http = game:GetService("HttpService")
+	if isfile and readfile and isfile(SKINS_ARQ) then
+		local ok, salvo = pcall(function() return Http:JSONDecode(readfile(SKINS_ARQ)) end)
+		if ok and type(salvo) == "table" then
+			for t, lista in ITENS do
+				for _, item in lista do
+					if salvo[t] == item[1] then escolhaArma[t] = item[1] end
+				end
+			end
+			task.defer(function() pcall(aplicarTodas) end)
+		end
+	end
+	local angulo, arrastando, ultimoX = 0, false, 0
+	vp.Active = true
+	vp.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			arrastando, ultimoX = true, i.Position.X
+		end
+	end)
+	ligarSinal(game:GetService("UserInputService").InputChanged, function(i)
+		if arrastando and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
+			angulo -= (i.Position.X - ultimoX) * 0.012
+			ultimoX = i.Position.X
+		end
+	end)
+	ligarSinal(game:GetService("UserInputService").InputEnded, function(i)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			arrastando = false
+		end
+	end)
+	ligarSinal(game:GetService("RunService").RenderStepped, function(dt)
+		if not win.Visible then return end
+		if not arrastando then angulo += dt * 0.5 end
+		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angulo) * 10, 0.5, -math.cos(angulo) * 10), Vector3.zero)
+	end)
 
 	local function mostrar()
 		local item = ITENS[tipo][indice]
@@ -3087,6 +3421,9 @@ end
 	usar.Activated:Connect(function()
 		escolhaArma[tipo] = ITENS[tipo][indice][1]
 		local n = aplicarTodas(tipo)
+		if writefile then
+			pcall(function() writefile(SKINS_ARQ, Http:JSONEncode(escolhaArma)) end)
+		end
 		mostrar()
 		if n == 0 then aviso("Skin salva: pegue o item para ver") end
 	end)
@@ -3168,6 +3505,8 @@ local function fecharHub()
 	escolhaArma.taco, escolhaArma.medusa = "padrao", "padrao"
 	pcall(aplicarTodas)
 	pcall(restaurarSons)
+	pcall(restaurarCores)
+	pcall(restaurarMais)
 	for _, c in conexoes do c:Disconnect() end
 	gui:Destroy()
 	if getgenv then getgenv().HubAntiLagFechar = nil end
@@ -3244,6 +3583,8 @@ ligarSinal(workspace.DescendantAdded, function(v)
 		end
 	end)
 end)
+
+task.delay(1, function() pcall(aviso, "Bem-vindo, " .. jogador.DisplayName .. "!") end)
 
 -- Restaura as opções da última vez (se o executor salvar arquivos) e liga as que são padrão
 selecionarAba("Otimizar")
