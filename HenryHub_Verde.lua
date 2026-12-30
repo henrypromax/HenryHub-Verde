@@ -39,6 +39,7 @@ local KEY_INFO = {
 	["VICTORARROGANTE"] = {tipo = "perma"},
 	["HENRYONTOP"] = {tipo = "perma"},
 	["ARROGANTE"] = {tipo = "perma"},
+	["LC"] = {tipo = "perma"},
 }
 
 local STATE_FILE = "henryhub_key_state.json"
@@ -484,6 +485,8 @@ do
 	local escondidos = setmetatable({}, {__mode = "k"})
 
 	local function tipoArma(tool)
+		local marcado = tool:GetAttribute("HubTipo")
+		if marcado then return marcado end
 		local n = tool.Name:lower()
 		for tipo, lista in NOMES do
 			for _, nome in lista do
@@ -654,6 +657,20 @@ do
 	end
 
 	-- ----- skins extras do taco -----
+	-- modelos originais do catálogo do Roblox (se não carregar, usa a versão feita de peças)
+	local MODELOS = {x_faca = 121946387, x_foice = 95951330, x_rubi = 409745306}
+	local carregados = {}
+	local function modeloOriginal(id)
+		if carregados[id] == nil then
+			local ok, peca = pcall(function()
+				local raiz = game:GetObjects("rbxassetid://" .. id)[1]
+				return raiz and raiz:FindFirstChild("Handle", true)
+			end)
+			carregados[id] = ok and peca or false
+		end
+		return carregados[id] and carregados[id]:Clone()
+	end
+
 	local function montarExtra(pasta, handle, estilo, inv)
 		local s = handle.Size
 		local L = math.clamp(math.max(s.X, s.Y, s.Z), 3.2, 5.5)
@@ -664,6 +681,21 @@ do
 			eixo, rot = Vector3.zAxis, CFrame.Angles(math.pi / 2, 0, 0)
 		end
 		local sinal = inv and -1 or 1
+		local original = MODELOS[estilo] and modeloOriginal(MODELOS[estilo])
+		if original and original:IsA("BasePart") then
+			for _, d in original:GetDescendants() do
+				if not (d:IsA("SpecialMesh") or d:IsA("SurfaceAppearance") or d:IsA("Decal")) then d:Destroy() end
+			end
+			original.Anchored, original.CanCollide, original.Massless = false, false, true
+			original:SetAttribute("HubSkin", true)
+			local cf = inv and rot * CFrame.Angles(math.pi, 0, 0) or rot
+			original.CFrame = handle.CFrame * cf
+			local solda = Instance.new("Weld")
+			solda.Part0, solda.Part1, solda.C0 = handle, original, cf
+			solda.Parent = original
+			original.Parent = pasta
+			return
+		end
 		local function peca(a, x, tx, ty, tz, cor, mat, ang, bola)
 			local cf = CFrame.new(eixo * (a * L * sinal)) * rot * CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, ang or 0)
 			return novaParte(pasta, handle, Vector3.new(tx, ty, tz), cf, cor, mat, bola)
@@ -693,6 +725,53 @@ do
 				peca(-0.15 + i * 0.08, 0, 0.16, 0.085 * L, 0.2, claro, neon)
 			end
 			peca(0.49, 0, 0.22, 0.22, 0.18, claro, neon)
+		elseif estilo == "x_machado" then
+			peca(-0.05, 0, 0.22, 0.9 * L, 0.22, rgb(95, 60, 35), Enum.Material.Wood)
+			for _, lado in {-1, 1} do
+				peca(0.32, lado * 0.32, 0.45, 0.6, 0.14, rgb(150, 155, 165), metal)
+				peca(0.32, lado * 0.58, 0.12, 0.95, 0.12, rgb(120, 255, 170), neon)
+			end
+		elseif estilo == "x_martelo" then
+			peca(-0.08, 0, 0.24, 0.85 * L, 0.24, preto)
+			local cabeca = peca(0.38, 0, 1.5, 0.75, 0.75, rgb(100, 105, 120), metal)
+			for _, lado in {-1, 1} do peca(0.38, lado * 0.78, 0.12, 0.85, 0.85, rgb(90, 200, 255), neon) end
+			brilho(cabeca, rgb(90, 200, 255), 12)
+		elseif estilo == "x_tridente" then
+			local ouro = rgb(230, 185, 60)
+			peca(-0.12, 0, 0.2, 0.76 * L, 0.2, ouro, metal)
+			peca(0.27, 0, 1.2, 0.16, 0.2, ouro, metal)
+			for _, x in {-0.52, 0, 0.52} do
+				peca(0.39, x, 0.15, 0.24 * L, 0.15, ouro, metal)
+				peca(0.52, x, 0.24, 0.24, 0.12, rgb(120, 230, 255), neon, math.pi / 4)
+			end
+		elseif estilo == "x_neon" then
+			local verde = rgb(60, 255, 130)
+			peca(-0.37, 0, 0.26, 0.25 * L, 0.26, preto, metal)
+			peca(-0.23, 0, 0.75, 0.14, 0.34, rgb(70, 75, 80), metal)
+			local lamina = peca(0.15, 0, 0.24, 0.7 * L, 0.24, verde, neon)
+			brilho(lamina, verde, 16)
+		elseif estilo == "x_cristal" then
+			local azul = rgb(90, 220, 255)
+			local miolo = peca(0, 0, 0.8, 0.8, 0.8, azul, neon, math.pi / 4)
+			for _, p in {{-0.55, 0.5}, {0.55, -0.5}, {0.5, 0.6}, {-0.5, -0.45}} do
+				peca(p[2] * 0.15, p[1], 0.28, 0.8, 0.28, azul, Enum.Material.Glass, p[1])
+			end
+			brilho(miolo, azul, 14)
+		elseif estilo == "x_abobora" then
+			local laranja = rgb(245, 125, 20)
+			peca(0, 0, 1.3, 1.3, 1.3, laranja, nil, 0, true)
+			peca(0.19, 0, 0.22, 0.4, 0.22, rgb(60, 120, 40), Enum.Material.Wood, 0.2)
+			for _, x in {-0.25, 0.25} do
+				novaParte(pasta, handle, Vector3.new(0.24, 0.2, 0.1), CFrame.new(x, 0.15, -0.66), rgb(255, 235, 90), neon)
+			end
+			novaParte(pasta, handle, Vector3.new(0.65, 0.14, 0.1), CFrame.new(0, -0.25, -0.65), rgb(255, 235, 90), neon)
+		elseif estilo == "x_planeta" then
+			peca(0, 0, 1.1, 1.1, 1.1, rgb(130, 90, 220), nil, 0, true)
+			for i = 0, 15 do
+				local a = i * math.pi / 8
+				novaParte(pasta, handle, Vector3.new(0.34, 0.07, 0.16),
+					CFrame.Angles(0.35, 0, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -0.9), rgb(255, 210, 120), neon)
+			end
 		elseif estilo == "x_rubi" then
 			local rubi, escuro = rgb(200, 15, 30), rgb(80, 5, 15)
 			peca(-0.38, 0, 0.24, 0.26 * L, 0.24, preto)
@@ -2223,16 +2302,34 @@ do
 				BackgroundTransparency = 1, TextSize = tam, TextColor3 = cor, Font = fonte})
 		end
 
-		-- naipes subindo ao fundo
+		-- cartas caindo, girando e virando, até o fim da intro
 		local naipes = {"♠", "♥", "♦", "♣"}
-		for i = 1, 22 do
-			local x = math.random()
-			local n = criar("TextLabel", raiz, {Text = naipes[i % 4 + 1], Position = UDim2.fromScale(x, 1 + math.random() * 0.4),
-				Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, TextSize = math.random(14, 30),
-				TextColor3 = i % 2 == 0 and ROXO or LIMA, TextTransparency = 0.55, Font = Enum.Font.GothamBold})
-			animar(n, 3 + math.random() * 3, {Position = UDim2.fromScale(x, -0.15), Rotation = math.random(-180, 180)},
-				Enum.EasingStyle.Linear)
+		local valores = {"A", "K", "Q", "J", "10", "7"}
+		local function soltarCarta()
+			local k = math.random(4)
+			local x, larg = math.random(), math.random(30, 52)
+			local alt = math.floor(larg * 1.45)
+			local c = criar("Frame", raiz, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, -0.12, 0),
+				Size = UDim2.fromOffset(larg, alt), BackgroundColor3 = Color3.fromRGB(245, 242, 232),
+				BorderSizePixel = 0, Rotation = math.random(-60, 60)})
+			arredondar(c, 5)
+			criar("TextLabel", c, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+				Text = valores[math.random(#valores)] .. "\n" .. naipes[k], TextSize = math.floor(larg * 0.42),
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = (k == 2 or k == 3) and Color3.fromRGB(200, 25, 45) or Color3.fromRGB(20, 18, 24)})
+			local dur = 2.2 + math.random() * 1.8
+			animar(c, dur, {Position = UDim2.new(x + (math.random() - 0.5) * 0.25, 0, 1.15, 0),
+				Rotation = c.Rotation + math.random(-260, 260)}, Enum.EasingStyle.Sine)
+			TweenService:Create(c, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+				{Size = UDim2.fromOffset(6, alt)}):Play()
+			task.delay(dur, function() c:Destroy() end)
 		end
+		task.spawn(function()
+			while raiz.Parent and not pulou do
+				soltarCarta()
+				task.wait(0.14)
+			end
+		end)
 
 		-- emblema: bola com anel girando
 		local bola = criar("Frame", raiz, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -80),
@@ -2245,7 +2342,26 @@ do
 			criar("ImageLabel", bola, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 				Image = "rbxassetid://" .. JOKER_IMAGEM, ScaleType = Enum.ScaleType.Fit})
 		else
-			criar("TextLabel", bola, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "🃏", TextSize = 58})
+			-- curinga do baralho, desenhado: chapéu de três pontas, rosto e sorriso
+			local function forma(x, y, w, h, cor, rot, raio)
+				local f = criar("Frame", bola, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+					Size = UDim2.fromOffset(w, h), BackgroundColor3 = cor, BorderSizePixel = 0, Rotation = rot or 0})
+				arredondar(f, raio or math.floor(math.min(w, h) / 2))
+				return f
+			end
+			local branco, preto = Color3.fromRGB(245, 240, 230), Color3.fromRGB(20, 12, 28)
+			local verm = Color3.fromRGB(220, 30, 60)
+			forma(36, 36, 16, 44, ROXO, -50, 7)
+			forma(60, 26, 16, 44, LIMA, 0, 7)
+			forma(84, 36, 16, 44, ROXO, 50, 7)
+			for _, p in {{19, 22}, {60, 6}, {101, 22}} do forma(p[1], p[2], 11, 11, Color3.fromRGB(255, 205, 60)) end
+			forma(60, 71, 58, 58, branco)
+			forma(60, 46, 56, 12, verm)
+			forma(49, 66, 11, 11, preto, 45, 2)
+			forma(71, 66, 11, 11, preto, 45, 2)
+			forma(60, 77, 9, 9, verm)
+			for n = -4, 4 do forma(60 + n * 5, 91 - (n * n) // 2, 7, 6, verm) end
+			for n = -2, 2 do forma(60 + n * 17, 104 - math.abs(n) * 3, 18, 18, n % 2 == 0 and ROXO or LIMA, 45, 3) end
 		end
 		local esc = criar("UIScale", bola, {Scale = 0})
 		local conn = RunService.RenderStepped:Connect(function(dt) giro.Rotation = (giro.Rotation + dt * 220) % 360 end)
@@ -2265,6 +2381,8 @@ do
 
 		animar(raiz, 0.35, {GroupTransparency = 0})
 		animar(esc, 0.6, {Scale = 1}, Enum.EasingStyle.Back)
+		bola.Rotation = -360
+		animar(bola, 0.8, {Rotation = 0}, Enum.EasingStyle.Back)
 		esperar(0.5)
 		for i = 1, 9 do
 			if pulou then break end
@@ -3013,6 +3131,344 @@ local restaurarMais
 	end
 end)()
 
+-- ===== 5 OPÇÕES DE ANTI LAG =====
+local restaurarLeves
+;(function()
+	local Players = game:GetService("Players")
+	local opc, salvos = {}, {anim = {}, roupa = {}, nome = {}}
+
+	local function outros(fn)
+		for _, pl in Players:GetPlayers() do
+			if pl ~= jogador and pl.Character then pcall(fn, pl.Character) end
+		end
+	end
+	local function visivel(valor)
+		outros(function(c)
+			for _, d in c:GetDescendants() do
+				if d:IsA("BasePart") then d.LocalTransparencyModifier = valor end
+			end
+		end)
+	end
+	local aplicar = {
+		anim = function()
+			outros(function(c)
+				for _, d in c:GetDescendants() do
+					if d:IsA("Animator") then
+						for _, t in d:GetPlayingAnimationTracks() do
+							if salvos.anim[t] == nil then salvos.anim[t] = t.Speed end
+							t:AdjustSpeed(0)
+						end
+					end
+				end
+			end)
+		end,
+		sumir = function() visivel(1) end,
+		roupa = function()
+			outros(function(c)
+				for _, d in c:GetDescendants() do
+					local prop = d:IsA("Shirt") and "ShirtTemplate" or d:IsA("Pants") and "PantsTemplate"
+						or d:IsA("ShirtGraphic") and "Graphic"
+					if prop and d[prop] ~= "" then
+						salvos.roupa[d] = {prop, d[prop]}
+						d[prop] = ""
+					end
+				end
+			end)
+		end,
+		nome = function()
+			outros(function(c)
+				local h = c:FindFirstChildOfClass("Humanoid")
+				if h then
+					if salvos.nome[h] == nil then salvos.nome[h] = h.DisplayDistanceType end
+					h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				end
+			end)
+		end,
+		bateria = function() if setfpscap then pcall(setfpscap, 30) end end,
+	}
+	local desfazer = {
+		anim = function()
+			for t, v in salvos.anim do pcall(function() t:AdjustSpeed(v) end) end
+			table.clear(salvos.anim)
+		end,
+		sumir = function() visivel(0) end,
+		roupa = function()
+			for d, v in salvos.roupa do pcall(function() d[v[1]] = v[2] end) end
+			table.clear(salvos.roupa)
+		end,
+		nome = function()
+			for h, v in salvos.nome do pcall(function() h.DisplayDistanceType = v end) end
+			table.clear(salvos.nome)
+		end,
+		bateria = function() if setfpscap then pcall(setfpscap, 60) end end,
+	}
+	local botoes = {}
+	local function definir(chave, nome, v)
+		opc[chave] = v
+		botoes[chave].Text = nome .. (v and ": ON" or ": OFF")
+		pcall(v and aplicar[chave] or desfazer[chave])
+	end
+	local lista = {{"anim", "Parar animações dos outros"}, {"sumir", "Esconder jogadores"},
+		{"roupa", "Tirar roupas dos outros"}, {"nome", "Esconder nomes e vida"}, {"bateria", "Economia (30 FPS)"}}
+	for _, item in lista do
+		local chave, nome = item[1], item[2]
+		botoes[chave] = botao(paginas["Extras"], nome .. ": OFF", 14, yAba["Extras"] + 6, CINZA)
+		yAba["Extras"] += 40
+		botoes[chave].Activated:Connect(function() definir(chave, nome, not opc[chave]) end)
+	end
+	task.spawn(function()
+		while gui.Parent do
+			for chave, v in opc do
+				if v and chave ~= "bateria" then pcall(aplicar[chave]) end
+			end
+			task.wait(1)
+		end
+	end)
+	function restaurarLeves()
+		for _, item in lista do
+			if opc[item[1]] then definir(item[1], item[2], false) end
+		end
+	end
+end)()
+
+-- ===== 10 FUNÇÕES =====
+local restaurarDez
+;(function()
+	local RS = game:GetService("RunService")
+	local ligados, lista, criados = {}, {}, {}
+	local function opcao(nome, ligar, desligar)
+		local b = botao(paginas["Extras"], nome .. ": OFF", 14, yAba["Extras"] + 6, CINZA)
+		yAba["Extras"] += 40
+		local i = #lista + 1
+		local function definir(v)
+			ligados[i] = v
+			b.Text = nome .. (v and ": ON" or ": OFF")
+			pcall(v and ligar or desligar)
+		end
+		lista[i] = definir
+		b.Activated:Connect(function() definir(not ligados[i]) end)
+	end
+
+	-- filtros de cor (cada um cria e apaga o seu)
+	local function filtro(nome, props)
+		opcao(nome, function()
+			local c = Instance.new("ColorCorrectionEffect")
+			for k, v in props do c[k] = v end
+			c.Parent = workspace.CurrentCamera
+			criados[nome] = c
+		end, function()
+			if criados[nome] then criados[nome]:Destroy() end
+		end)
+	end
+	filtro("Mais brilho", {Brightness = 0.1, Contrast = 0.05})
+	filtro("Preto e branco", {Saturation = -1})
+	filtro("Tela suave (noite)", {TintColor = Color3.fromRGB(255, 220, 180)})
+
+	local horaAntes
+	opcao("Sempre de noite", function()
+		horaAntes = Lighting.ClockTime
+		Lighting.ClockTime = 0
+	end, function() Lighting.ClockTime = horaAntes end)
+
+	local neblina
+	opcao("Sem neblina", function()
+		neblina = {Lighting.FogEnd, {}}
+		Lighting.FogEnd = 1e6
+		for _, a in Lighting:GetChildren() do
+			if a:IsA("Atmosphere") then
+				neblina[2][a] = a.Density
+				a.Density = 0
+			end
+		end
+	end, function()
+		Lighting.FogEnd = neblina[1]
+		for a, d in neblina[2] do a.Density = d end
+	end)
+
+	local barras = {}
+	opcao("Barras de cinema", function()
+		for _, y in {0, 1} do
+			table.insert(barras, criar("Frame", gui, {AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y),
+				Size = UDim2.fromScale(1, 0.1), BackgroundColor3 = Color3.new(), BorderSizePixel = 0, ZIndex = 0}))
+		end
+	end, function()
+		for _, f in barras do f:Destroy() end
+		table.clear(barras)
+	end)
+
+	-- informações na tela
+	local hud = texto("TextLabel", gui, "", UDim2.new(0, 10, 1, -70), UDim2.fromOffset(250, 58))
+	hud.BackgroundColor3, hud.BackgroundTransparency = FUNDO, 0.2
+	hud.TextSize, hud.Visible = 12, false
+	hud.TextXAlignment = Enum.TextXAlignment.Center
+	arredondar(hud, 8)
+	local info = {}
+	for _, item in {{"pos", "Mostrar coordenadas"}, {"vel", "Mostrar velocidade"}, {"qtd", "Jogadores no servidor"}} do
+		opcao(item[2], function() info[item[1]] = true end, function() info[item[1]] = nil end)
+	end
+	local passou = 0
+	ligarSinal(RS.Heartbeat, function(dt)
+		passou += dt
+		if passou < 0.3 then return end
+		passou = 0
+		local raiz = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart")
+		local linhas = {}
+		if info.pos and raiz then
+			local p = raiz.Position
+			table.insert(linhas, string.format("X %.0f  Y %.0f  Z %.0f", p.X, p.Y, p.Z))
+		end
+		if info.vel and raiz then
+			table.insert(linhas, string.format("Velocidade: %.0f", raiz.AssemblyLinearVelocity.Magnitude))
+		end
+		if info.qtd then
+			table.insert(linhas, "Jogadores: " .. #game:GetService("Players"):GetPlayers())
+		end
+		hud.Text = table.concat(linhas, "\n")
+		hud.Visible = #linhas > 0
+	end)
+
+	local pausaId = 0
+	opcao("Lembrete de pausa (30 min)", function()
+		pausaId += 1
+		local id = pausaId
+		task.spawn(function()
+			while id == pausaId and gui.Parent do
+				task.wait(1800)
+				if id == pausaId then aviso("Já faz 30 minutos. Beba água e descanse um pouco!") end
+			end
+		end)
+	end, function() pausaId += 1 end)
+
+	function restaurarDez()
+		for i, definir in lista do
+			if ligados[i] then definir(false) end
+		end
+	end
+end)()
+
+-- ===== PERFIL, 6 FUNÇÕES E BUSCA =====
+;(function()
+	local pag = paginas["Extras"]
+	local function linha(classe, t)
+		local y = yAba["Extras"] + 6
+		yAba["Extras"] += 40
+		if classe == "botao" then return botao(pag, t, 14, y, CINZA) end
+		local c = criar("TextBox", pag, {Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(CW, 34),
+			BackgroundColor3 = Color3.fromRGB(16, 48, 27), BorderSizePixel = 0, Text = "", PlaceholderText = t,
+			ClearTextOnFocus = false, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamMedium, TextSize = 12})
+		arredondar(c, 9)
+		return c
+	end
+
+	-- busca: leva a lista até o botão procurado
+	local busca = linha("caixa", "🔎 Buscar função...")
+	busca.FocusLost:Connect(function()
+		local termo = busca.Text:lower()
+		if termo == "" then return end
+		for _, o in pag:GetChildren() do
+			if o:IsA("TextButton") and o.Text:lower():find(termo, 1, true) then
+				pag.CanvasPosition = Vector2.new(0, math.max(0, o.Position.Y.Offset - 10))
+				return
+			end
+		end
+		aviso("Não achei nenhum botão com esse nome")
+	end)
+
+	-- 1. cartão com a foto de perfil, aparece junto com o menu
+	local cartao = criar("TextButton", gui, {Position = UDim2.new(1, -190, 0, 110), Size = UDim2.fromOffset(180, 56),
+		Text = "", AutoButtonColor = false, BackgroundColor3 = FUNDO, BorderSizePixel = 0})
+	arredondar(cartao, 12)
+	criar("UIStroke", cartao, {ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = VERDE, Thickness = 1.5})
+	local foto = criar("ImageLabel", cartao, {Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Color3.fromRGB(16, 48, 27), BorderSizePixel = 0})
+	arredondar(foto, 22)
+	local n1 = texto("TextLabel", cartao, jogador.DisplayName, UDim2.fromOffset(56, 8), UDim2.fromOffset(118, 16))
+	local n2 = texto("TextLabel", cartao, "@" .. jogador.Name, UDim2.fromOffset(56, 24), UDim2.fromOffset(118, 12))
+	local n3 = texto("TextLabel", cartao, "Conta: " .. jogador.AccountAge .. " dias", UDim2.fromOffset(56, 38), UDim2.fromOffset(118, 12))
+	n1.Font, n2.TextSize, n3.TextSize = Enum.Font.GothamBold, 10, 10
+	task.spawn(function()
+		local ok, img = pcall(function()
+			return game:GetService("Players"):GetUserThumbnailAsync(jogador.UserId,
+				Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok then foto.Image = img end
+	end)
+	local mostrarPerfil = true
+	local bPerfil = linha("botao", "Foto de perfil: ON")
+	local function atualizarPerfil()
+		cartao.Visible = mostrarPerfil and janela.Visible
+		bPerfil.Text = "Foto de perfil: " .. (mostrarPerfil and "ON" or "OFF")
+	end
+	bPerfil.Activated:Connect(function() mostrarPerfil = not mostrarPerfil; atualizarPerfil() end)
+	ligarSinal(janela:GetPropertyChangedSignal("Visible"), atualizarPerfil)
+	atualizarPerfil()
+
+	-- 2. tamanho do menu
+	local tamanhos, atual = {{"Normal", 1}, {"Pequeno", 0.85}, {"Grande", 1.1}}, 1
+	local bTam = linha("botao", "Tamanho do menu: Normal")
+	local escala = janela:FindFirstChildOfClass("UIScale")
+	local base = escala.Scale
+	bTam.Activated:Connect(function()
+		atual = atual % #tamanhos + 1
+		janela:SetAttribute("Zoom", tamanhos[atual][2])
+		escala.Scale = base * tamanhos[atual][2]
+		bTam.Text = "Tamanho do menu: " .. tamanhos[atual][1]
+	end)
+
+	-- 3. menu transparente
+	local bTransp = linha("botao", "Menu transparente: OFF")
+	bTransp.Activated:Connect(function()
+		local ligar = janela.BackgroundTransparency < 0.2
+		janela.BackgroundTransparency = ligar and 0.35 or 0
+		bTransp.Text = "Menu transparente: " .. (ligar and "ON" or "OFF")
+	end)
+
+	-- 4. dado
+	local bDado = linha("botao", "🎲 Rolar dado")
+	bDado.Activated:Connect(function() bDado.Text = "🎲 Saiu " .. math.random(6) .. " (rolar de novo)" end)
+
+	-- 5. bloco de notas salvo
+	local notas = linha("caixa", "📝 Anotação (fica salva)")
+	if isfile and readfile and isfile("HenryHub_notas.txt") then
+		pcall(function() notas.Text = readfile("HenryHub_notas.txt") end)
+	end
+	notas.FocusLost:Connect(function()
+		if writefile then pcall(writefile, "HenryHub_notas.txt", notas.Text) end
+	end)
+
+	-- 6. copiar meu nick
+	local bNick = linha("botao", "Copiar meu nick")
+	bNick.Activated:Connect(function()
+		if setclipboard then
+			setclipboard(jogador.Name)
+			aviso("Nick copiado")
+		else
+			aviso("Seu executor não permite copiar")
+		end
+	end)
+
+	-- 7. medidor de FPS médio e mínimo (10 segundos)
+	local bMed = linha("botao", "Testar FPS (10 s)")
+	local medindo = false
+	bMed.Activated:Connect(function()
+		if medindo then return end
+		medindo = true
+		bMed.Text = "Medindo..."
+		local quadros, total, pior = 0, 0, 0
+		local c = game:GetService("RunService").RenderStepped:Connect(function(dt)
+			quadros += 1
+			total += dt
+			pior = math.max(pior, dt)
+		end)
+		task.wait(10)
+		c:Disconnect()
+		medindo = false
+		if total > 0 then
+			bMed.Text = string.format("FPS médio %.0f | mínimo %.0f", quadros / total, 1 / pior)
+		end
+	end)
+end)()
+
 -- ===== PRESETS DE QUALIDADE GRÁFICA =====
 do
 	local pag = paginas["Visual"]
@@ -3242,11 +3698,13 @@ end
 ;(function()
 	local rgb = Color3.fromRGB
 	local ITENS = {
-		taco = {{"padrao", "ORIGINAL"}, {"gelo", "KATANA"}, {"x_faca", "FACA"}, {"x_foice", "FOICE ESQUELETO"},
-			{"x_pixel", "ESPADA PIXEL"}, {"x_rubi", "LÂMINA RUBI"}},
+		taco = {{"padrao", "ORIGINAL"}, {"gelo", "KATANA"}, {"x_faca", "FACA BOMBO"}, {"x_foice", "SKELETON SCYTHE"},
+			{"x_pixel", "ESPADA PIXEL"}, {"x_rubi", "EPICREDNESS"},
+			{"x_machado", "MACHADO"}, {"x_martelo", "MARTELO"}, {"x_tridente", "TRIDENTE"}, {"x_neon", "ESPADA NEON"}},
 		medusa = {{"padrao", "ORIGINAL"}, {"dino", "DINO"}, {"tubarao", "TUBARÃO"}, {"foguete", "FOGUETE"},
 			{"caveira", "CAVEIRA"}, {"bomba", "BOMBA"}, {"arma", "ARMA"}, {"dragao", "DRAGÃO"},
-			{"megalodon", "MEGALODON"}, {"alien", "ALIEN"}, {"fantasma", "FANTASMA"}, {"magma", "MAGMA"}},
+			{"megalodon", "MEGALODON"}, {"alien", "ALIEN"}, {"fantasma", "FANTASMA"}, {"magma", "MAGMA"},
+			{"x_cristal", "CRISTAL"}, {"x_abobora", "ABÓBORA"}, {"x_planeta", "PLANETA"}},
 	}
 	local tipo, indice, cartoes = "taco", 1, {}
 
@@ -3296,8 +3754,10 @@ end
 	cam.FieldOfView = 40
 	vp.CurrentCamera = cam
 	local mundo = criar("WorldModel", vp, {})
-	local nome = texto("TextLabel", esq, "", UDim2.fromOffset(50, 242), UDim2.fromOffset(160, 20))
-	local conta = texto("TextLabel", esq, "", UDim2.fromOffset(50, 264), UDim2.fromOffset(160, 16))
+	local nome = texto("TextLabel", esq, "", UDim2.fromOffset(46, 236), UDim2.fromOffset(168, 20))
+	local conta = texto("TextLabel", esq, "", UDim2.fromOffset(46, 272), UDim2.fromOffset(168, 14))
+	local sub = texto("TextLabel", esq, "", UDim2.fromOffset(46, 256), UDim2.fromOffset(168, 14))
+	sub.TextXAlignment, sub.TextSize = Enum.TextXAlignment.Center, 9
 	nome.TextXAlignment, conta.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
 	nome.Font, conta.TextSize = Enum.Font.GothamBlack, 10
 	local antes = btn(esq, "‹", 10, 246, 32, 32, rgb(6, 60, 16))
@@ -3305,12 +3765,9 @@ end
 
 	local abaT = btn(win, "TACO", 278, 8, 112, 30, VERDE)
 	local abaM = btn(win, "MEDUSA", 394, 8, 112, 30, rgb(6, 40, 14))
-	local sortear = btn(esq, "SORTEAR", 190, 6, 62, 24, rgb(10, 60, 30))
+	local menos = btn(esq, "−", 190, 6, 28, 28, rgb(8, 45, 22))
+	local mais = btn(esq, "+", 224, 6, 28, 28, rgb(8, 45, 22))
 	tit.Size = UDim2.fromOffset(172, 20)
-	sortear.Activated:Connect(function()
-		indice = math.random(#ITENS[tipo])
-		mostrar()
-	end)
 	local sair = btn(win, "X", 518, 8, 32, 30, rgb(12, 90, 26))
 	local grade = criar("ScrollingFrame", win, {Position = UDim2.fromOffset(278, 46), Size = UDim2.fromOffset(274, 214),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
@@ -3340,6 +3797,7 @@ end
 		end
 	end
 	local angulo, arrastando, ultimoX = 0, false, 0
+	local distancia = 10
 	vp.Active = true
 	vp.InputBegan:Connect(function(i)
 		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -3360,13 +3818,19 @@ end
 	ligarSinal(game:GetService("RunService").RenderStepped, function(dt)
 		if not win.Visible then return end
 		if not arrastando then angulo += dt * 0.5 end
-		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angulo) * 10, 0.5, -math.cos(angulo) * 10), Vector3.zero)
+		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angulo) * distancia, 0.5, -math.cos(angulo) * distancia), Vector3.zero)
 	end)
+
+	local avatar, pedindoAvatar = nil, false
+
+	menos.Activated:Connect(function() distancia = math.min(16, distancia + 1.5) end)
+	mais.Activated:Connect(function() distancia = math.max(6, distancia - 1.5) end)
 
 	local function mostrar()
 		local item = ITENS[tipo][indice]
 		mundo:ClearAllChildren()
-		local char = jogador.Character
+		local char = avatar or jogador.Character
+		local naMao = CFrame.new(1.5, 0, 0) -- posição reserva, caso não ache a mão
 		if char then
 			local antigo = char.Archivable
 			char.Archivable = true
@@ -3376,18 +3840,36 @@ end
 				for _, d in copia:GetDescendants() do
 					if d:IsA("LuaSourceContainer") or d:IsA("Tool") then d:Destroy() end
 				end
-				copia:PivotTo(CFrame.new(1.3, 0, 0))
+				copia:PivotTo(CFrame.new(0, 0, 0))
 				copia.Parent = mundo
+				local mao = copia:FindFirstChild("RightHand") or copia:FindFirstChild("Right Arm")
+				if mao then
+					local palma = mao.Position
+					if mao.Name == "Right Arm" then palma -= Vector3.new(0, mao.Size.Y / 2 - 0.2, 0) end
+					-- o taco é segurado pelo cabo; a medusa fica em cima da mão
+					naMao = CFrame.new(palma + Vector3.new(0, tipo == "taco" and 1.4 or 0.2, -0.4))
+				end
 			end
 		end
-		modelo(mundo, tipo, item[1], CFrame.new(-1.6, 0, 0))
+		modelo(mundo, tipo, item[1], naMao)
 		nome.Text = item[2]
+		sub.Text = item[1] == "padrao" and "Visual original do item" or ("Skin no " .. tipo)
+		for i, c in cartoes do
+			local estrela = c.Parent:FindFirstChild("Estrela")
+			if estrela then estrela.Visible = i == indice end
+		end
 		conta.Text = "ITEM " .. indice .. " / " .. #ITENS[tipo]
 		usar.Text = escolhaArma[tipo] == item[1] and "EM USO" or "EQUIPAR"
 		for i, c in cartoes do
 			c.Thickness = i == indice and 2.5 or 1
 			c.Color = i == indice and Color3.new(1, 1, 1) or rgb(35, 130, 50)
 		end
+	end
+
+	-- cada nível fica uma camada acima do fundo (vale para qualquer ZIndexBehavior)
+	local function camada(obj, z)
+		if obj:IsA("GuiObject") then obj.ZIndex = z end
+		for _, filho in obj:GetChildren() do camada(filho, z + 1) end
 	end
 
 	local function montar()
@@ -3407,11 +3889,31 @@ end
 			modelo(criar("WorldModel", mini, {}), tipo, item[1], CFrame.Angles(0, 0, -math.pi / 5))
 			local t = texto("TextLabel", b, item[2], UDim2.fromOffset(2, 80), UDim2.fromOffset(82, 18))
 			t.TextXAlignment, t.TextSize, t.Font = Enum.TextXAlignment.Center, 8, Enum.Font.GothamBold
+			local estrela = texto("TextLabel", b, "★", UDim2.fromOffset(66, 3), UDim2.fromOffset(16, 16))
+			estrela.Name, estrela.Visible = "Estrela", false
 			b.Activated:Connect(function() indice = i; mostrar() end)
 		end
 		abaT.BackgroundColor3 = tipo == "taco" and VERDE or rgb(6, 40, 14)
 		abaM.BackgroundColor3 = tipo == "medusa" and VERDE or rgb(6, 40, 14)
 		mostrar()
+		camada(win, 20)
+	end
+
+	-- busca a roupa que a pessoa usa no Roblox (uma vez); se falhar, usa o boneco do jogo
+	local function buscarAvatar()
+		if avatar or pedindoAvatar then return end
+		pedindoAvatar = true
+		task.spawn(function()
+			local ok, m = pcall(function()
+				return game:GetService("Players"):CreateHumanoidModelFromUserId(jogador.UserId)
+			end)
+			pedindoAvatar = false
+			if ok and m then
+				m.Archivable = true
+				avatar = m
+				if win.Visible then mostrar() end
+			end
+		end)
 	end
 
 	abaT.Activated:Connect(function() tipo, indice = "taco", 1; montar() end)
@@ -3421,6 +3923,17 @@ end
 	usar.Activated:Connect(function()
 		escolhaArma[tipo] = ITENS[tipo][indice][1]
 		local n = aplicarTodas(tipo)
+		-- item com outro nome no jogo: usa o que está na mão
+		local naMaoAgora = jogador.Character and jogador.Character:FindFirstChildOfClass("Tool")
+		if n == 0 and naMaoAgora then
+			local nomeItem = naMaoAgora.Name:lower()
+			local doOutro = tipo == "taco" and nomeItem:find("medusa")
+				or tipo == "medusa" and (nomeItem:find("bat") or nomeItem:find("taco"))
+			if not doOutro then
+				naMaoAgora:SetAttribute("HubTipo", tipo)
+				n = aplicarTodas(tipo)
+			end
+		end
 		if writefile then
 			pcall(function() writefile(SKINS_ARQ, Http:JSONEncode(escolhaArma)) end)
 		end
@@ -3435,6 +3948,7 @@ end
 		escala.Scale = math.min(1, (v.X - 16) / 560, (v.Y - 60) / 310)
 		win.Visible = true
 		montar()
+		buscarAvatar()
 	end)
 end)()
 
@@ -3507,6 +4021,8 @@ local function fecharHub()
 	pcall(restaurarSons)
 	pcall(restaurarCores)
 	pcall(restaurarMais)
+	pcall(restaurarLeves)
+	pcall(restaurarDez)
 	for _, c in conexoes do c:Disconnect() end
 	gui:Destroy()
 	if getgenv then getgenv().HubAntiLagFechar = nil end
@@ -3585,6 +4101,70 @@ ligarSinal(workspace.DescendantAdded, function(v)
 end)
 
 task.delay(1, function() pcall(aviso, "Bem-vindo, " .. jogador.DisplayName .. "!") end)
+
+-- ===== BOTÃO DE UM TOQUE: MAIS FPS =====
+;(function()
+	local ligadas = {}
+	local b = botao(gui, "⚡ MAIS FPS: OFF", 0, 0, CINZA)
+	b.Size = UDim2.fromOffset(140, 32)
+	b.Position = UDim2.new(0.5, -70, 0, 6)
+	b.Activated:Connect(function()
+		if #ligadas > 0 then
+			-- desliga só o que este botão ligou
+			for _, op in ligadas do definir(op, false) end
+			table.clear(ligadas)
+		else
+			for _, nome in {"Booster FPS (240)", "ANTI LAG EXTREMO", "MODO ULTRA"} do
+				local op = porNome[nome]
+				if op and not op.ligado then
+					definir(op, true)
+					table.insert(ligadas, op)
+				end
+			end
+			if #ligadas == 0 then aviso("As opções de FPS já estão ligadas") end
+		end
+		b.Text = "⚡ MAIS FPS: " .. (#ligadas > 0 and "ON" or "OFF")
+		atualizarTudo()
+		salvar()
+	end)
+end)()
+
+-- ===== ESTILO DO MENU: borda animada, naipes caindo e abertura =====
+;(function()
+	local borda = janela:FindFirstChildOfClass("UIStroke") or criar("UIStroke", janela, {})
+	borda.Thickness, borda.Color, borda.Transparency = 2.5, Color3.new(1, 1, 1), 0
+	local verde, escuro = Color3.fromRGB(60, 255, 130), Color3.fromRGB(8, 60, 30)
+	local grad = criar("UIGradient", borda, {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, escuro),
+		ColorSequenceKeypoint.new(0.5, verde), ColorSequenceKeypoint.new(1, escuro)})})
+	ligarSinal(game:GetService("RunService").RenderStepped, function(dt)
+		if janela.Visible then grad.Rotation = (grad.Rotation + dt * 90) % 360 end
+	end)
+
+	-- naipes discretos; a janela corta o que passar da borda
+	janela.ClipsDescendants = true
+	for i = 1, 8 do
+		local x = (i - 0.5) / 8
+		local n = criar("TextLabel", janela, {Text = ({"♠", "♥", "♦", "♣"})[i % 4 + 1], Size = UDim2.fromOffset(20, 20),
+			Position = UDim2.new(x, -10, 0, -24), BackgroundTransparency = 1, TextSize = 14 + i % 3 * 3,
+			TextColor3 = verde, TextTransparency = 0.8, Font = Enum.Font.GothamBold, ZIndex = 0})
+		task.delay(i * 0.6, function()
+			if not n.Parent then return end
+			TweenService:Create(n, TweenInfo.new(5 + i % 3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
+				{Position = UDim2.new(x, -10, 1, 4), Rotation = i % 2 == 0 and 180 or -180}):Play()
+		end)
+	end
+
+	local escala = janela:FindFirstChildOfClass("UIScale") or criar("UIScale", janela, {})
+	local normal = escala.Scale
+	local function abrir()
+		if not janela.Visible then return end
+		local alvo = normal * (janela:GetAttribute("Zoom") or 1)
+		escala.Scale = alvo * 0.85
+		TweenService:Create(escala, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Scale = alvo}):Play()
+	end
+	ligarSinal(janela:GetPropertyChangedSignal("Visible"), abrir)
+	abrir()
+end)()
 
 -- Restaura as opções da última vez (se o executor salvar arquivos) e liga as que são padrão
 selecionarAba("Otimizar")
