@@ -40,6 +40,17 @@ local KEY_INFO = {
 	["HENRYONTOP"] = {tipo = "perma"},
 	["ARROGANTE"] = {tipo = "perma"},
 	["LC"] = {tipo = "perma"},
+	["VOID67"] = {tipo = "perma"},
+	["TYCT-AK43-9W8R-7KK4"] = {tipo = "perma"},
+	["KV78-PEM8-TENG-TBN2"] = {tipo = "perma"},
+	["EWHX-G7PL-W4D8-ZHEQ"] = {tipo = "perma"},
+	["AHPJ-AQAQ-8MAM-GRFR"] = {tipo = "perma"},
+	["3UT8-M6TK-8WJQ-BM8F"] = {tipo = "perma"},
+	["B5D6-UKV2-TWPT-S2JF"] = {tipo = "24h"},
+	["6LU3-XYCW-VNXS-6XRK"] = {tipo = "24h"},
+	["WS3A-JHZS-EUEH-4UAU"] = {tipo = "24h"},
+	["ZZNE-3DDE-KLUX-S2DT"] = {tipo = "24h"},
+	["5AE4-GG2G-CD8A-K6Y6"] = {tipo = "24h"},
 }
 
 local STATE_FILE = "henryhub_key_state.json"
@@ -2038,9 +2049,9 @@ local statsUI = {}
 end)()
 
 -- abas
-local ABAS = {"Otimizar", "Visual", "Skins", "Extras"}
+local ABAS = {"Otimizar", "Visual", "Skins", "Extras", "FPS"}
 local paginas, abaBtns = {}, {}
-local larguraAba = (CW - 18) / 4
+local larguraAba = (CW - 24) / 5
 
 local function selecionarAba(nome)
 	for _, n in ABAS do
@@ -2055,7 +2066,7 @@ for i, n in ABAS do
 	local b = texto("TextButton", janela, n, UDim2.fromOffset(14 + (i - 1) * (larguraAba + 6), 108), UDim2.fromOffset(larguraAba, 28))
 	b.BackgroundColor3, b.BackgroundTransparency = CINZA, 0
 	b.TextXAlignment = Enum.TextXAlignment.Center
-	b.TextSize = 12
+	b.TextSize = 10
 	b.Font = Enum.Font.GothamBold
 	arredondar(b, 8)
 	b.Activated:Connect(function() selecionarAba(n) end)
@@ -3585,6 +3596,53 @@ do
 	yAba["Visual"] += 40
 end
 
+-- ===== ABA FPS: 5 FUNÇÕES DE FPS E GRÁFICOS =====
+local restaurarFPS
+;(function()
+	local lista = {}
+	local function opcao(nome, alvos, filtro, prop, valor)
+		local b = botao(paginas["FPS"], nome .. ": OFF", 14, yAba["FPS"], CINZA)
+		yAba["FPS"] += 40
+		local ligado, salvos = false, {}
+		local function aplicar(v)
+			if ligado and filtro(v) and v[prop] ~= valor then
+				if salvos[v] == nil then salvos[v] = v[prop] end
+				v[prop] = valor
+			end
+		end
+		local function definir(novoValor)
+			ligado = novoValor
+			b.Text = nome .. (ligado and ": ON" or ": OFF")
+			if ligado then
+				for _, raiz in alvos do
+					for _, v in raiz:GetDescendants() do pcall(aplicar, v) end
+				end
+			else
+				for v, antigo in salvos do pcall(function() v[prop] = antigo end) end
+				table.clear(salvos)
+			end
+		end
+		for _, raiz in alvos do
+			ligarSinal(raiz.DescendantAdded, function(v) pcall(aplicar, v) end)
+		end
+		b.Activated:Connect(function() definir(not ligado) end)
+		table.insert(lista, function() if ligado then definir(false) end end)
+	end
+
+	local function eLuz(v) return v:IsA("Light") end
+	opcao("Desligar luzes do mapa", {workspace}, eLuz, "Enabled", false)
+	opcao("Luzes sem sombra", {workspace}, eLuz, "Shadows", false)
+	opcao("Sem efeitos de tela", {Lighting, workspace}, function(v)
+		return v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("DepthOfFieldEffect")
+	end, "Enabled", false)
+	opcao("Sem sol, lua e estrelas", {Lighting}, function(v) return v:IsA("Sky") end, "CelestialBodiesShown", false)
+	opcao("Sem explosões visuais", {workspace}, function(v) return v:IsA("Explosion") end, "Visible", false)
+
+	function restaurarFPS()
+		for _, desligar in lista do desligar() end
+	end
+end)()
+
 for _, n in ABAS do
 	if n ~= "Skins" then
 		paginas[n].CanvasSize = UDim2.fromOffset(0, yAba[n] + 16)
@@ -4083,6 +4141,7 @@ local function fecharHub()
 	pcall(restaurarMais)
 	pcall(restaurarLeves)
 	pcall(restaurarDez)
+	pcall(restaurarFPS)
 	for _, c in conexoes do c:Disconnect() end
 	gui:Destroy()
 	if getgenv then getgenv().HubAntiLagFechar = nil end
