@@ -3469,6 +3469,66 @@ end)()
 	end)
 end)()
 
+-- ===== MAIS 5 FUNÇÕES =====
+;(function()
+	local pag = paginas["Extras"]
+	local function novo(t)
+		local b = botao(pag, t, 14, yAba["Extras"] + 6, CINZA)
+		yAba["Extras"] += 40
+		return b
+	end
+
+	local moeda = novo("🪙 Cara ou coroa")
+	moeda.Activated:Connect(function()
+		moeda.Text = "🪙 Deu " .. (math.random(2) == 1 and "cara" or "coroa") .. " (jogar de novo)"
+	end)
+
+	local alarme = novo("⏰ Timer de 5 minutos")
+	local alarmeId = 0
+	alarme.Activated:Connect(function()
+		alarmeId += 1
+		local id, fim = alarmeId, os.clock() + 300
+		task.spawn(function()
+			while id == alarmeId and os.clock() < fim and alarme.Parent do
+				local r = math.ceil(fim - os.clock())
+				alarme.Text = string.format("⏰ %d:%02d (tocar reinicia)", r // 60, r % 60)
+				task.wait(0.5)
+			end
+			if id == alarmeId and alarme.Parent then
+				alarme.Text = "⏰ Timer de 5 minutos"
+				aviso("Os 5 minutos acabaram!")
+			end
+		end)
+	end)
+
+	local conta = criar("TextBox", pag, {Position = UDim2.fromOffset(14, yAba["Extras"] + 6), Size = UDim2.fromOffset(CW, 34),
+		BackgroundColor3 = Color3.fromRGB(16, 48, 27), BorderSizePixel = 0, Text = "", PlaceholderText = "🧮 Conta: 12*5",
+		ClearTextOnFocus = true, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamMedium, TextSize = 12})
+	arredondar(conta, 9)
+	yAba["Extras"] += 40
+	conta.FocusLost:Connect(function()
+		local txt = conta.Text:gsub(",", "."):gsub("%s", "")
+		local a, op, b = txt:match("^(%-?[%d%.]+)([%+%-%*/x])(%-?[%d%.]+)$")
+		a, b = tonumber(a), tonumber(b)
+		if not a or not b then
+			if txt ~= "" then aviso("Use dois números, por exemplo 12*5") end
+			return
+		end
+		if op == "/" and b == 0 then aviso("Não dá para dividir por zero") return end
+		local r = op == "+" and a + b or op == "-" and a - b or op == "/" and a / b or a * b
+		conta.Text = txt .. " = " .. tostring(r)
+	end)
+
+	local placar, total = novo("➕ Contador: 0"), 0
+	placar.Activated:Connect(function()
+		total += 1
+		placar.Text = "➕ Contador: " .. total
+	end)
+
+	local data = novo("📅 Ver data de hoje")
+	data.Activated:Connect(function() data.Text = "📅 " .. os.date("%d/%m/%Y  %H:%M") end)
+end)()
+
 -- ===== PRESETS DE QUALIDADE GRÁFICA =====
 do
 	local pag = paginas["Visual"]
@@ -4127,43 +4187,6 @@ task.delay(1, function() pcall(aviso, "Bem-vindo, " .. jogador.DisplayName .. "!
 		atualizarTudo()
 		salvar()
 	end)
-end)()
-
--- ===== ESTILO DO MENU: borda animada, naipes caindo e abertura =====
-;(function()
-	local borda = janela:FindFirstChildOfClass("UIStroke") or criar("UIStroke", janela, {})
-	borda.Thickness, borda.Color, borda.Transparency = 2.5, Color3.new(1, 1, 1), 0
-	local verde, escuro = Color3.fromRGB(60, 255, 130), Color3.fromRGB(8, 60, 30)
-	local grad = criar("UIGradient", borda, {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, escuro),
-		ColorSequenceKeypoint.new(0.5, verde), ColorSequenceKeypoint.new(1, escuro)})})
-	ligarSinal(game:GetService("RunService").RenderStepped, function(dt)
-		if janela.Visible then grad.Rotation = (grad.Rotation + dt * 90) % 360 end
-	end)
-
-	-- naipes discretos; a janela corta o que passar da borda
-	janela.ClipsDescendants = true
-	for i = 1, 8 do
-		local x = (i - 0.5) / 8
-		local n = criar("TextLabel", janela, {Text = ({"♠", "♥", "♦", "♣"})[i % 4 + 1], Size = UDim2.fromOffset(20, 20),
-			Position = UDim2.new(x, -10, 0, -24), BackgroundTransparency = 1, TextSize = 14 + i % 3 * 3,
-			TextColor3 = verde, TextTransparency = 0.8, Font = Enum.Font.GothamBold, ZIndex = 0})
-		task.delay(i * 0.6, function()
-			if not n.Parent then return end
-			TweenService:Create(n, TweenInfo.new(5 + i % 3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-				{Position = UDim2.new(x, -10, 1, 4), Rotation = i % 2 == 0 and 180 or -180}):Play()
-		end)
-	end
-
-	local escala = janela:FindFirstChildOfClass("UIScale") or criar("UIScale", janela, {})
-	local normal = escala.Scale
-	local function abrir()
-		if not janela.Visible then return end
-		local alvo = normal * (janela:GetAttribute("Zoom") or 1)
-		escala.Scale = alvo * 0.85
-		TweenService:Create(escala, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Scale = alvo}):Play()
-	end
-	ligarSinal(janela:GetPropertyChangedSignal("Visible"), abrir)
-	abrir()
 end)()
 
 -- Restaura as opções da última vez (se o executor salvar arquivos) e liga as que são padrão
